@@ -38,20 +38,21 @@ Every numbered stage folder contains exactly one `contract.md` with the same six
 
 ## Pipeline walkthrough
 
-```
-00_question.md      (rep types the member's question)
-       ↓
-01_intake/          normalize question; extract entities; flag needs_clarification
-       ↓
-02_classify/        pick intent: benefits | claims | prior_auth | out_of_scope
-       ↓
-03_route/           intent + entities → KB section IDs (or empty pointers)
-       ↓
-04_extract/         resolve section IDs via _index.md; quote KB passages verbatim
-       ↓
-05_compose/         produce: where to look + what it says + suggested talk-track
-       ↓
-05_compose-answer.md  (rep reads this and adapts before speaking to the member)
+```mermaid
+flowchart TD
+    Q["<b>00_question.md</b><br/><i>rep types the member's question</i>"]
+    I["<b>01_intake</b><br/><i>normalize; extract entities;<br/>flag needs_clarification</i>"]
+    C["<b>02_classify</b><br/><i>pick intent: benefits / claims /<br/>prior_auth / out_of_scope</i>"]
+    R["<b>03_route</b><br/><i>intent + entities → KB section IDs<br/>(or empty pointers)</i>"]
+    E["<b>04_extract</b><br/><i>resolve via _index.md;<br/>quote passages verbatim</i>"]
+    P["<b>05_compose</b><br/><i>where to look + what it says +<br/>suggested talk-track</i>"]
+    N["<b>Normal</b><br/>KB pointer + quote + talk-track"]
+    O["<b>Out-of-scope</b><br/>warm-transfer talk-track"]
+    CL["<b>Needs-clarification</b><br/>question for the rep to ask the member"]
+    Q --> I --> C --> R --> E --> P
+    P --> N
+    P --> O
+    P --> CL
 ```
 
 Three distinct output branches at `05_compose`:
