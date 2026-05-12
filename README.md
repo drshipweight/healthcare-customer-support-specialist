@@ -1,5 +1,7 @@
 # Healthcare CS Support Specialist
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 An [ICM](https://arxiv.org/abs/2603.16021) workspace that routes plain-English health-plan member questions to the right section of a knowledge base, with a quoted supporting passage and a draft talk-track for the customer service representative. Built as a portfolio piece — the deliverable is the workspace itself, not an application.
 
 ## What you're looking at
