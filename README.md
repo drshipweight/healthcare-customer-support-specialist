@@ -92,7 +92,7 @@ You do not need any special tool permissions, slash commands, or orchestrator bi
 
 The workspace deliberately does NOT include:
 
-- A member-facing chatbot. This is rep-only.
+- A member-facing chatbot. This is a rep-only tool.
 - Real PHI or any real member data. Acme Health Plan is fictional.
 - Production reliability features (SLA, monitoring, audit logs, RBAC, encryption).
 - A KB ingestion pipeline (the KB is hand-authored markdown).
