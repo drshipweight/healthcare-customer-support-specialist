@@ -14,6 +14,10 @@ A reviewer can read the workspace end-to-end without running anything. A reviewe
 
 The system covers three categories of CS question — **benefits & coverage**, **claims & denials**, and **prior authorization** — for a fictional PPO commercial plan called **Acme Health Plan**. Acme is not real. No proprietary content is copied; structure follows public templates (CMS SBC, Washington Publishing CARC/RARC, CMS public PA-policy guidance).
 
+![Auto-flow handling the question "How much is an ER visit going to run me?" — the agent classifies it as a member question, allocates run-id 20260512-008-er-visit-cost, walks stages 01–05, and returns the BEN-1.4 KB pointer, the verbatim benefit-grid row, and a rep-facing talk-track, with links to the full artifact and per-stage audit log.](docs/screenshots/sample-run-er-visit-cost.png)
+
+*A rep types a question; the auto-flow allocates a new `run-id`, steps through all 5 stages (`01_intake → 05_compose`), and returns the final answer with links to the full artifact and per-stage audit log. Run by Claude Code via the repo's [`AGENTS.md`](AGENTS.md) (Codex, Cursor, and other agentic harnesses behave the same way).*
+
 ## Reviewer on-ramp (5 minutes)
 
 Read these three files in order. They cover the whole system:
@@ -74,17 +78,40 @@ Run #5 (`mri-bill-ambiguous`) is the canonical needs-clarification example; run 
 | [006](runs/20260512-006-dr-smith-network/) | "Is Dr. Smith in my network?" | Out-of-scope | Network / provider-directory question — outside the three configured categories. Compose produces a warm-transfer talk-track to the provider team. |
 | [007](runs/20260512-007-mri-denial-co50/) | "I got a denial CO-50 on my MRI. Isn't that supposed to be a covered service?" | Normal — claims + benefits | Two intents with full entities present: `secondary_intent` fires. Routes to `CLM-1.CO-50` (primary) and `BEN-1.7` (secondary); appeals cross-reference pulled automatically. |
 
-## How to step the pipeline manually (optional)
+## Running the pipeline
 
-The committed `runs/` artifacts are hand-authored fixtures showing what the pipeline should produce. To verify the pipeline behaves as documented, you can re-run any stage in Claude Code:
+Three paths, depending on the harness you're using and what you're trying to do: a **Quick path** for any agent harness that auto-loads `AGENTS.md` / `CLAUDE.md`, a **Manual path** for any harness that doesn't, and a **Verification path** for re-running a committed fixture.
 
-1. Open the relevant `contract.md` (e.g., `02_classify/contract.md`).
-2. Copy the `Invocation` block at the bottom of the contract into a Claude Code prompt. Substitute `<run_id>` with an existing run (e.g., `20260510-001-mri-covered`).
+### Quick path (any agentic harness)
+
+If you're running this workspace in Claude Code, Codex, Cursor, Continue, Aider, or any other agentic CLI/IDE that auto-loads project instructions, the repo ships a runbook at [`AGENTS.md`](AGENTS.md) (with [`CLAUDE.md`](CLAUDE.md) as a thin pointer for Claude Code's convention). Just open the folder and type your question — the agent will create the run directory, write `00_question.md`, walk all 5 stages, write a per-stage audit log to `runs/<run_id>/_audit.md`, and reply with the final answer pasted directly into the chat. Typical end-to-end runtime is under 90 seconds.
+
+Workspace-meta questions ("what does this workspace do?", "show me run 003") and verification re-runs are handled normally — the auto-flow only fires on member-style questions. Ambiguous inputs get a one-line confirmation before any files are written.
+
+### Asking a new question (manual / harnesses without AGENTS.md support)
+
+1. **Create the run directory.** `runs/YYYYMMDD-NNN-<short-slug>/` per the convention in [`00_workspace.md`](00_workspace.md) — e.g., `runs/20260512-008-physical-therapy-visits/`. The slug is a short hint, not a category.
+2. **Write `00_question.md` inside it.** Use the lightweight format documented in [`00_workspace.md`](00_workspace.md) — a `# Question` heading, the verbatim member question, and an optional `> Context:` blockquote with anything the rep already knows (member's plan tier, claim ID, denial code from the EOB, etc.). No frontmatter; no other required fields.
+3. **Run each stage in order — 01 → 02 → 03 → 04 → 05.** For each stage:
+   - Open the stage's `contract.md` (e.g., [`01_intake/contract.md`](01_intake/contract.md)).
+   - Copy the fenced `Invocation` block at the bottom of the contract into your agent's prompt (Claude Code, Codex, Cursor, etc.).
+   - Substitute `<run_id>` with your new run directory name (e.g., `20260512-008-physical-therapy-visits`).
+   - The stage writes its output file (`01_intake.md`, `02_classify.md`, etc.) into the run directory; the next stage reads it.
+4. **Read `05_compose-answer.md`.** That's the final rep-facing artifact: KB pointer + quoted passage + suggested talk-track (or a clarification question, or a warm-transfer talk-track — see the three branches above).
+
+Under any harness that does not auto-load `AGENTS.md` / `CLAUDE.md` (or in any session where they weren't loaded), don't try to shortcut by attaching `00_workspace.md` and asking a question — the pipeline is intentionally staged, and each stage's agent needs that stage's `contract.md` to produce a correctly-structured output. The Quick path above works because `AGENTS.md` encodes the per-stage runbook; without that file loaded, you have to step the stages yourself.
+
+### Verifying a committed run (conformance test)
+
+The committed `runs/` artifacts are hand-authored fixtures showing what the pipeline should produce. To verify the pipeline behaves as documented, re-run any stage against an existing run:
+
+1. Open the relevant `contract.md` (e.g., [`02_classify/contract.md`](02_classify/contract.md)).
+2. Copy the `Invocation` block at the bottom of the contract into your agent. Substitute `<run_id>` with an existing run (e.g., `20260510-001-mri-covered`).
 3. Compare the model's output to the committed `02_classify.md` in that run directory.
 
 Exact phrasing may differ between re-runs (LLM output isn't deterministic), but the **structure** of the output should match the producing stage's `Outputs` schema exactly. This is a conformance test, not an equivalence test.
 
-A worked example of this verification — a captured re-run of `02_classify` on run 001 plus a structured comparison against the committed fixture — lives at [`runs/20260510-001-mri-covered/verifications/`](runs/20260510-001-mri-covered/verifications/). Reviewers who want to see what a passing conformance check looks like before running their own can start there.
+A worked example — a captured re-run of `02_classify` on run 001 plus a structured comparison against the committed fixture — lives at [`runs/20260510-001-mri-covered/verifications/`](runs/20260510-001-mri-covered/verifications/). Reviewers who want to see what a passing conformance check looks like before running their own can start there.
 
 You do not need any special tool permissions, slash commands, or orchestrator binaries. The pipeline is the folder structure; everything else is bring-your-own-agent.
 

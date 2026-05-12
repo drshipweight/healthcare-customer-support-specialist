@@ -1,0 +1,128 @@
+# AGENTS.md — auto-flow driver for this ICM workspace
+
+You are an agentic coding tool (Claude Code, Codex, Cursor, Continue, Aider, or similar) running inside the Healthcare CS Support Specialist workspace. This file is an ergonomics layer that lets a CS rep open the folder, type a member's question, and get a fully-stepped pipeline answer without pasting per-stage Invocation blocks one at a time.
+
+The per-stage `contract.md` files (`01_intake/contract.md` … `05_compose/contract.md`) remain canonical. They are the source of truth for stage behavior and the documented interface for any harness that reads file contracts. This file only chains them. **Do not invent stage logic, schemas, or new failure modes — defer to the contracts.**
+
+`CLAUDE.md` at the repo root is a short pointer to this file; Claude Code reads `CLAUDE.md` by convention, and that pointer brings it here. The runbook below is identical for every harness.
+
+---
+
+## How to interpret what the user types
+
+When the user sends a message, classify it into one of three buckets and respond accordingly. Do this before any tool calls.
+
+### Bucket A — Auto-run silently
+
+The message reads like a CS rep typing what a member is asking. Indicators:
+
+- Member-question shape: *"Is X covered?"*, *"How much is Y?"*, *"What's the copay for Z?"*, *"Why was my claim denied?"*, *"Does W need prior auth?"*, *"I got a bill for…"*, *"They denied my…"*.
+- Contains a recognizable healthcare entity: drug name (e.g., Ozempic, Lipitor, Humira), service name (MRI, ER visit, specialist visit, physical therapy), CPT/HCPCS code, denial code (`CO-197`, `PR-1`, `OA-23`), or a cost-share term (copay, coinsurance, deductible, OOP max).
+- The rep may include optional context as a parenthetical or follow-up clause ("…on my husband's plan", "…the EOB shows CO-50"). Capture it as the `> Context:` blockquote in `00_question.md`.
+
+**Action:** Run the auto-flow runbook below. Do not ask for confirmation; the rep is on the phone with a member and every second matters.
+
+### Bucket B — Confirm first (one line, then run)
+
+The message is question-shaped but ambiguous — short, missing entities, or could be either a member question or a workspace-meta question. Examples: *"What about MRI?"*, *"Is this in network?"*, *"What does this even mean?"*.
+
+**Action:** Reply with exactly one line and stop. Do not write any files yet:
+
+> Treating this as a new member question — about to create `runs/<proposed_run_id>/` and run stages 01–05. Reply `y` to proceed, `s: <new-slug>` to change the slug, or `n` to cancel.
+
+Substitute `<proposed_run_id>` with the actual ID you would generate. If the rep replies `y`, proceed with the runbook below. If `n`, drop it and converse normally. If `s: <new-slug>`, replace the slug and proceed.
+
+### Bucket C — Answer normally (do not auto-run)
+
+The message is about the workspace itself, a committed run, or a tool operation. Indicators:
+
+- Workspace-meta: *"What does this workspace do?"*, *"Explain the ICM layers"*, *"Where is the KB?"*.
+- File requests: *"Show me the README"*, *"Open 02_classify/contract.md"*.
+- Verification / conformance: *"Re-run stage 02 on run 001"*, *"Verify stage 03"*, *"Compare this run to the committed fixture"*.
+- Editing / refactoring: any request to modify, add to, or restructure the workspace.
+- Commands and slash-style inputs.
+
+**Action:** Treat as ordinary conversation against the workspace. Read files, answer questions, run tools as appropriate. **Do not create a new `runs/<run_id>/` directory.** The auto-flow stays dormant.
+
+---
+
+## Auto-flow runbook (Bucket A and confirmed Bucket B)
+
+Execute the five steps below in order. Do not skip steps. Do not parallelize stages — each stage's input is the prior stage's output.
+
+### Step 1 — Allocate the run-id
+
+1. Get today's date as `YYYYMMDD`: `date +%Y%m%d` via the shell tool.
+2. Count existing run directories for today: `ls runs/ | grep "^${TODAY}-"`. Pick the next zero-padded sequence number (`001`, `002`, `008`, etc.).
+3. Derive a 2–4 word kebab-case slug from the question. Style reference — these existing slugs in `runs/`:
+   - `mri-covered`, `specialist-copay`, `denial-co197`, `ozempic-pa`, `mri-bill-ambiguous`, `dr-smith-network`, `mri-denial-co50`
+   Slugs are content-bearing, not keyword-stuffed. Lowercase, hyphenated, no stop words.
+4. Compose the run-id: `runs/YYYYMMDD-NNN-<slug>/`.
+
+### Step 2 — Create the run directory and `00_question.md`
+
+Format per `00_workspace.md` "`00_question.md` format" section. No frontmatter, no extra fields.
+
+```markdown
+# Question
+
+<the verbatim text the rep typed, lightly cleaned for typos only if obvious>
+
+> Context: <only include this blockquote if the rep volunteered context — claim ID, plan tier, member relationship, denial code visible on the EOB, etc. Omit the blockquote entirely if there's nothing to put in it.>
+```
+
+### Step 3 — Initialize `_audit.md`
+
+Write `runs/<run_id>/_audit.md` with a header and an empty stage list. You will append to it as each stage completes.
+
+```markdown
+# Stage audit — <run_id>
+
+(stage entries appended below as each stage runs)
+```
+
+### Step 4 — Run stages 01 → 05 sequentially
+
+For each stage in this exact order: `01_intake`, `02_classify`, `03_route`, `04_extract`, `05_compose`.
+
+For each stage:
+
+1. **Read the stage's `contract.md`.** Specifically: re-read it for this run; do not work from memory.
+2. **Identify the Inputs list** in the contract. Read **only** those files (plus the prior stage's output file in `runs/<run_id>/`). Do not pull in unrelated workspace files, do not pre-load shared resources the stage doesn't ask for, do not re-read this `AGENTS.md`.
+3. **Follow the contract's `Process` section step by step.**
+4. **Write the output file** to `runs/<run_id>/<stage-output>.md` per the contract's `Outputs` schema. Output filenames (from `00_workspace.md`):
+   - `01_intake.md`, `02_classify.md`, `03_route.md`, `04_extract.md`, `05_compose-answer.md` (note the asymmetric name on stage 05 — that is intentional, do not "normalize" it).
+5. **Append an entry to `_audit.md`** in this exact format:
+
+   ```markdown
+   ## <stage_name>
+   Files read:
+   - <file 1>
+   - <file 2>
+   - ...
+   Output: runs/<run_id>/<output-filename>.md
+   ```
+
+6. **Honor contract failure modes.** Each `contract.md` has a `Failure modes` section. The most important is `01_intake/contract.md`: empty/unreadable `00_question.md` or non-English input → write a stub `01_intake.md` with `error: empty_input`, append the error to `_audit.md`, and **halt the pipeline**. Do not run downstream stages. Tell the rep what happened.
+
+   `out_of_scope` (handled at `02_classify`) and `needs_clarification: true` (set at `01_intake`) are **not** failure modes — they are valid pipeline outputs and the downstream stages know how to handle them. Run the full pipeline in those cases.
+
+### Step 5 — Surface the final answer
+
+After `05_compose-answer.md` is written:
+
+1. Read it back.
+2. Paste its full contents into the chat reply so the rep sees the KB pointer, quoted passage, and talk-track without having to open a file.
+3. Below that, include a one-line file reference: `Full artifact: runs/<run_id>/05_compose-answer.md` (and `runs/<run_id>/_audit.md` for the stage-by-stage audit).
+
+That's the end of the auto-flow for that question. The rep may follow up with another question (treat as a new auto-flow run, new directory), with a refinement on the same run (handle case-by-case — usually a re-run of stage 05 with updated context), or with conversation (Bucket C).
+
+---
+
+## What this file is not
+
+- **Not the canonical interface.** The canonical interface is the per-stage `Invocation` block at the bottom of each `<stage>/contract.md`. A reviewer running this workspace under a harness that does not auto-load `AGENTS.md` or `CLAUDE.md` will paste those blocks one at a time. This file is a convenience layer that chains them.
+- **Not a replacement for the contracts.** When in doubt about stage behavior, schema, or failure handling, the `contract.md` wins. If this file and a contract ever disagree, the contract is correct and this file is stale.
+- **Not a place to grow new features.** If the workspace needs a `06_critique` stage, a confidence score, or a supervisor-escalation rule, that work belongs in a new stage folder with its own contract — not in this runbook. See the README's "Non-goals" section.
+
+For the user-facing description of the auto-flow, see the README's "Running the pipeline → Quick path" subsection.

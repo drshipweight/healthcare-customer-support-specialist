@@ -1,13 +1,16 @@
 ---
 title: "feat: Healthcare CS support specialist ICM workspace"
 type: feat
-status: active
+status: frozen
 date: 2026-05-10
 deepened: 2026-05-10
+frozen: 2026-05-10
 origin: docs/brainstorms/2026-05-10-healthcare-cs-routing-requirements.md
 ---
 
 # feat: Healthcare CS support specialist ICM workspace
+
+> **Frozen 2026-05-10.** This document was the implementation plan for the initial build of the workspace. The current state of the workspace is authoritative; this file is preserved as portfolio context (process visibility) and is not maintained.
 
 ## Overview
 

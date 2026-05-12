@@ -1,7 +1,9 @@
 # Healthcare CS Support Specialist — Requirements
 
+> **Frozen 2026-05-10.** This document was the requirements artifact for the initial build of the workspace. The current state of the workspace is authoritative; this file is preserved as portfolio context (process visibility) and is not maintained.
+
 - **Date:** 2026-05-10
-- **Status:** Draft (post-brainstorm; ready for `/ce-plan`)
+- **Status:** Frozen — initial-build requirements (handed off to `/ce-plan`, plan at [`docs/plans/2026-05-10-001-feat-healthcare-cs-icm-workspace-plan.md`](../plans/2026-05-10-001-feat-healthcare-cs-icm-workspace-plan.md))
 - **Type:** Portfolio / demo piece
 - **Methodology:** ICM (Interpretable Context Methodology, Singer 2026, arXiv:2603.16021v2)
 
