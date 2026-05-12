@@ -71,11 +71,9 @@ Format per `00_workspace.md` "`00_question.md` format" section. No frontmatter, 
 > Context: <only include this blockquote if the rep volunteered context — claim ID, plan tier, member relationship, denial code visible on the EOB, etc. Omit the blockquote entirely if there's nothing to put in it.>
 ```
 
-### Step 3 — Initialize `_audit.md` and pre-load shared context
+### Step 3 — Pre-load shared context
 
-Two operations at run start, between writing `00_question.md` and running the stages.
-
-**3a. Pre-load stage contracts and shared resources.** Issue a single parallel `Read` (one tool call, multiple file paths) covering exactly these 10 files:
+Issue a single parallel `Read` (one tool call, multiple file paths) covering exactly these 10 files:
 
 - `01_intake/contract.md`
 - `02_classify/contract.md`
@@ -90,13 +88,7 @@ Two operations at run start, between writing `00_question.md` and running the st
 
 This warms the prompt cache so every downstream stage finds its declared inputs already in context. Do **not** include this `AGENTS.md` in the batch — it is already loaded as the executing runbook, so re-reading would be a wasted tool call.
 
-**3b. Initialize `_audit.md`.** Write `runs/<run_id>/_audit.md` with a header and an empty stage list. You will append to it as each stage completes.
-
-```markdown
-# Stage audit — <run_id>
-
-(stage entries appended below as each stage runs)
-```
+The run's audit log (`_audit.md`) is **not** initialized on disk here. Audit entries accumulate in working memory across stages and are written to disk once in Step 5 (or at the failure-exit point — see Step 4 sub-bullet 6).
 
 ### Step 4 — Run stages 01 → 05 sequentially
 
@@ -111,7 +103,7 @@ For each stage:
 3. **Follow the contract's `Process` section step by step.**
 4. **Write the output file** to `runs/<run_id>/<stage-output>.md` per the contract's `Outputs` schema. Output filenames (from `00_workspace.md`):
    - `01_intake.md`, `02_classify.md`, `03_route.md`, `04_extract.md`, `05_compose-answer.md` (note the asymmetric name on stage 05 — that is intentional, do not "normalize" it).
-5. **Append an entry to `_audit.md`** in this exact format. The contract counts as a file the stage drew on; list it even when pre-loaded.
+5. **Record this stage's audit entry in working memory** in this exact format. The contract counts as a file the stage drew on; list it even when pre-loaded.
 
    ```markdown
    ## <stage_name>
@@ -122,17 +114,35 @@ For each stage:
    Output: runs/<run_id>/<output-filename>.md
    ```
 
-6. **Honor contract failure modes.** Each `contract.md` has a `Failure modes` section. The most important is `01_intake/contract.md`: empty/unreadable `00_question.md` or non-English input → write a stub `01_intake.md` with `error: empty_input`, append the error to `_audit.md`, and **halt the pipeline**. Do not run downstream stages. Tell the rep what happened.
+   Do **not** write `_audit.md` to disk between stages. Keep all accumulated entries in working memory; the consolidated audit is written once in Step 5.
+
+6. **Honor contract failure modes.** Each `contract.md` has a `Failure modes` section. The most important is `01_intake/contract.md`: empty/unreadable `00_question.md` or non-English input → write a stub `01_intake.md` with `error: empty_input`, record the error entry in working memory, **write `_audit.md` to disk with whatever entries are accumulated** (preserves partial-audit-info-on-failure for reviewers), and **halt the pipeline**. Do not run downstream stages. Tell the rep what happened. This is the only path where `_audit.md` is written before Step 5; any other hard failure follows the same pattern (flush working-memory entries to disk, then halt).
 
    `out_of_scope` (handled at `02_classify`) and `needs_clarification: true` (set at `01_intake`) are **not** failure modes — they are valid pipeline outputs and the downstream stages know how to handle them. Run the full pipeline in those cases.
 
-### Step 5 — Surface the final answer
+### Step 5 — Write `_audit.md` and surface the final answer
 
 After `05_compose-answer.md` is written:
 
-1. Read it back.
-2. Paste its full contents into the chat reply so the rep sees the KB pointer, quoted passage, and talk-track without having to open a file.
-3. Below that, include a one-line file reference: `Full artifact: runs/<run_id>/05_compose-answer.md` (and `runs/<run_id>/_audit.md` for the stage-by-stage audit).
+1. **Write `runs/<run_id>/_audit.md` in a single `Write` call.** Compose the file contents in working memory: the header `# Stage audit — <run_id>` followed by every stage's audit entry (the `## <stage_name>` blocks accumulated during Step 4) in stage order, separated by blank lines. Issue one `Write` tool call. Do not append in pieces.
+
+   ```markdown
+   # Stage audit — <run_id>
+
+   ## 01_intake
+   Files read:
+   - <files>
+   Output: runs/<run_id>/01_intake.md
+
+   ## 02_classify
+   ...
+
+   (continues for all 5 stages)
+   ```
+
+2. Read `05_compose-answer.md` back.
+3. Paste its full contents into the chat reply so the rep sees the KB pointer, quoted passage, and talk-track without having to open a file.
+4. Below that, include a one-line file reference: `Full artifact: runs/<run_id>/05_compose-answer.md` (and `runs/<run_id>/_audit.md` for the stage-by-stage audit).
 
 That's the end of the auto-flow for that question. The rep may follow up with another question (treat as a new auto-flow run, new directory), with a refinement on the same run (handle case-by-case — usually a re-run of stage 05 with updated context), or with conversation (Bucket C).
 
