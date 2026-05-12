@@ -55,9 +55,9 @@ Three distinct output branches at `05_compose`:
 - **Out-of-scope** — question is outside the three configured categories. Talk-track is a warm-transfer suggestion.
 - **Needs-clarification** — question is recognizably within scope but missing the entities to answer. Talk-track is a clarification question for the rep to ask the member.
 
-Run #5 (`mri-bill-ambiguous`) is the canonical needs-clarification example.
+Run #5 (`mri-bill-ambiguous`) is the canonical needs-clarification example; run #6 (`dr-smith-network`) is the canonical out-of-scope example.
 
-## The five example runs
+## The seven example runs
 
 | Run | Question | Branch | Demonstrates |
 |---|---|---|---|
@@ -66,6 +66,8 @@ Run #5 (`mri-bill-ambiguous`) is the canonical needs-clarification example.
 | [003](runs/20260510-003-denial-co197/) | "Why was my claim denied with code CO-197?" | Normal — claims, cross-cutting | Denial-code lookup + `cross_references` column pulls PA index and appeals passages. "You may also want to check…" callout in talk-track. |
 | [004](runs/20260510-004-ozempic-pa/) | "Does Ozempic need prior auth for my husband?" | Normal — prior auth | PA-index lookup + policy detail. Voice guide Guard 3 (name criteria gate). Member-relationship reference does not require eligibility check. |
 | [005](runs/20260510-005-mri-bill-ambiguous/) | "I got a bill for an MRI that I thought was covered." | Needs-clarification | Intake flags missing entities; chain short-circuits to clarification talk-track that asks the rep to get the denial code from the member. |
+| [006](runs/20260512-006-dr-smith-network/) | "Is Dr. Smith in my network?" | Out-of-scope | Network / provider-directory question — outside the three configured categories. Compose produces a warm-transfer talk-track to the provider team. |
+| [007](runs/20260512-007-mri-denial-co50/) | "I got a denial CO-50 on my MRI. Isn't that supposed to be a covered service?" | Normal — claims + benefits | Two intents with full entities present: `secondary_intent` fires. Routes to `CLM-1.CO-50` (primary) and `BEN-1.7` (secondary); appeals cross-reference pulled automatically. |
 
 ## How to step the pipeline manually (optional)
 
@@ -76,6 +78,8 @@ The committed `runs/` artifacts are hand-authored fixtures showing what the pipe
 3. Compare the model's output to the committed `02_classify.md` in that run directory.
 
 Exact phrasing may differ between re-runs (LLM output isn't deterministic), but the **structure** of the output should match the producing stage's `Outputs` schema exactly. This is a conformance test, not an equivalence test.
+
+A worked example of this verification — a captured re-run of `02_classify` on run 001 plus a structured comparison against the committed fixture — lives at [`runs/20260510-001-mri-covered/verifications/`](runs/20260510-001-mri-covered/verifications/). Reviewers who want to see what a passing conformance check looks like before running their own can start there.
 
 You do not need any special tool permissions, slash commands, or orchestrator binaries. The pipeline is the folder structure; everything else is bring-your-own-agent.
 
@@ -127,12 +131,15 @@ healthcare-cs-support-specialist/
 │       ├── benefits/
 │       ├── claims/
 │       └── prior_auth/
-├── runs/                        ← Layer 4: 5 worked example runs
+├── runs/                        ← Layer 4: 7 worked example runs
 │   ├── 20260510-001-mri-covered/
+│   │   └── verifications/       ← conformance re-run + comparison notes
 │   ├── 20260510-002-specialist-copay/
 │   ├── 20260510-003-denial-co197/
 │   ├── 20260510-004-ozempic-pa/
-│   └── 20260510-005-mri-bill-ambiguous/
+│   ├── 20260510-005-mri-bill-ambiguous/
+│   ├── 20260512-006-dr-smith-network/
+│   └── 20260512-007-mri-denial-co50/
 └── docs/
     ├── brainstorms/             (requirements doc — origin of this build)
     └── plans/                   (implementation plan — what was built)
