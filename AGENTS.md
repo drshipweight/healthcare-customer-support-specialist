@@ -140,7 +140,7 @@ That's the end of the auto-flow for that question. The rep may follow up with an
 
 ## What this file is not
 
-- **Not the canonical interface.** The canonical interface is the per-stage `Invocation` block at the bottom of each `<stage>/contract.md`. A reviewer running this workspace under a harness that does not auto-load `AGENTS.md` or `CLAUDE.md` will paste those blocks one at a time. This file is a convenience layer that chains them.
+- **Not the canonical paste-friendly interface.** The canonical paste-friendly interface for any harness that doesn't auto-load `AGENTS.md` / `CLAUDE.md` is the **Per-stage Invocation blocks** subsection of the [README](README.md#per-stage-invocation-blocks). A reviewer running this workspace under such a harness will paste those blocks one at a time. This file is a convenience layer that chains them automatically when the harness loads it.
 - **Not a replacement for the contracts.** When in doubt about stage behavior, schema, or failure handling, the `contract.md` wins. If this file and a contract ever disagree, the contract is correct and this file is stale.
 - **Not a place to grow new features.** If the workspace needs a `06_critique` stage, a confidence score, or a supervisor-escalation rule, that work belongs in a new stage folder with its own contract — not in this runbook. See the README's "Non-goals" section.
 

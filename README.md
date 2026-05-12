@@ -23,7 +23,7 @@ The system covers three categories of CS question — **benefits & coverage**, *
 Read these three files in order. They cover the whole system:
 
 1. **[`runs/20260510-001-mri-covered/05_compose-answer.md`](runs/20260510-001-mri-covered/05_compose-answer.md)** — The simplest example run's final output. Shows what the pipeline produces.
-2. **[`02_classify/contract.md`](02_classify/contract.md)** — A representative stage contract. Shows how each pipeline stage is structured (six-section schema).
+2. **[`02_classify/contract.md`](02_classify/contract.md)** — A representative stage contract. Shows how each pipeline stage is structured (five-section schema).
 3. **[`reference/acme_kb/_index.md`](reference/acme_kb/_index.md)** — The KB catalog. Shows the section ID scheme and the shape of content across the three categories.
 
 After those three files, `00_workspace.md` is the canonical home for workspace conventions (run-artifact naming, the `00_question.md` format, the voice/persona split rationale).
@@ -38,7 +38,7 @@ After those three files, `00_workspace.md` is the canonical home for workspace c
 | **3** — Stable reference material | The KB itself | `reference/acme_kb/` | `reference/acme_kb/_index.md` |
 | **4** — Per-run working artifacts | One directory per question, full stage chain | `runs/<run_id>/` | `runs/20260510-003-denial-co197/04_extract.md` |
 
-Every numbered stage folder contains exactly one `contract.md` with the same six-section schema (`Purpose | Inputs | Process | Outputs | Failure modes | Invocation`). Each stage reads only the files its contract names — never the whole workspace.
+Every numbered stage folder contains exactly one `contract.md` with the same five-section schema (`Purpose | Inputs | Process | Outputs | Failure modes`). Each stage reads only the files its contract names — never the whole workspace. Paste-friendly invocation prompts live in the **Per-stage Invocation blocks** subsection of "Running the pipeline" below.
 
 ## Pipeline walkthrough
 
@@ -93,20 +93,81 @@ Workspace-meta questions ("what does this workspace do?", "show me run 003") and
 1. **Create the run directory.** `runs/YYYYMMDD-NNN-<short-slug>/` per the convention in [`00_workspace.md`](00_workspace.md) — e.g., `runs/20260512-008-physical-therapy-visits/`. The slug is a short hint, not a category.
 2. **Write `00_question.md` inside it.** Use the lightweight format documented in [`00_workspace.md`](00_workspace.md) — a `# Question` heading, the verbatim member question, and an optional `> Context:` blockquote with anything the rep already knows (member's plan tier, claim ID, denial code from the EOB, etc.). No frontmatter; no other required fields.
 3. **Run each stage in order — 01 → 02 → 03 → 04 → 05.** For each stage:
-   - Open the stage's `contract.md` (e.g., [`01_intake/contract.md`](01_intake/contract.md)).
-   - Copy the fenced `Invocation` block at the bottom of the contract into your agent's prompt (Claude Code, Codex, Cursor, etc.).
+   - Open the stage's `contract.md` (e.g., [`01_intake/contract.md`](01_intake/contract.md)) for reference if you want to see the schema details.
+   - Copy the fenced block for that stage from the **Per-stage Invocation blocks** subsection below into your agent's prompt (Claude Code, Codex, Cursor, etc.).
    - Substitute `<run_id>` with your new run directory name (e.g., `20260512-008-physical-therapy-visits`).
    - The stage writes its output file (`01_intake.md`, `02_classify.md`, etc.) into the run directory; the next stage reads it.
 4. **Read `05_compose-answer.md`.** That's the final rep-facing artifact: KB pointer + quoted passage + suggested talk-track (or a clarification question, or a warm-transfer talk-track — see the three branches above).
 
 Under any harness that does not auto-load `AGENTS.md` / `CLAUDE.md` (or in any session where they weren't loaded), don't try to shortcut by attaching `00_workspace.md` and asking a question — the pipeline is intentionally staged, and each stage's agent needs that stage's `contract.md` to produce a correctly-structured output. The Quick path above works because `AGENTS.md` encodes the per-stage runbook; without that file loaded, you have to step the stages yourself.
 
+### Per-stage Invocation blocks
+
+Paste-friendly invocation prompts for each stage, used by the Manual path and the Verification path. Each block names the contract path and the stage's declared inputs. Substitute `<run_id>` with your run directory name (e.g., `20260512-008-physical-therapy-visits`).
+
+#### 01_intake
+
+```
+Read 01_intake/contract.md and follow it. Inputs:
+- runs/<run_id>/00_question.md
+- shared/glossary.md
+
+Produce runs/<run_id>/01_intake.md per the Outputs schema in the contract.
+```
+
+#### 02_classify
+
+```
+Read 02_classify/contract.md and follow it. Inputs:
+- runs/<run_id>/01_intake.md
+- shared/intent_taxonomy.md
+- shared/rep_persona.md
+
+Produce runs/<run_id>/02_classify.md per the Outputs schema in the contract.
+```
+
+#### 03_route
+
+```
+Read 03_route/contract.md and follow it. Inputs:
+- runs/<run_id>/02_classify.md
+- runs/<run_id>/01_intake.md
+- shared/rep_persona.md
+- reference/acme_kb/_index.md
+
+Produce runs/<run_id>/03_route.md per the Outputs schema in the contract.
+```
+
+#### 04_extract
+
+```
+Read 04_extract/contract.md and follow it. Inputs:
+- runs/<run_id>/03_route.md
+- reference/acme_kb/_index.md
+- (the KB files referenced by resolved section IDs)
+
+Produce runs/<run_id>/04_extract.md per the Outputs schema in the contract.
+Verbatim quoting is required — do not paraphrase KB content in this stage.
+```
+
+#### 05_compose
+
+```
+Read 05_compose/contract.md and follow it. Inputs:
+- runs/<run_id>/04_extract.md
+- shared/rep_persona.md
+- shared/voice_guide.md
+
+Produce runs/<run_id>/05_compose-answer.md per the appropriate branch in the contract.
+Verify the talk-track against voice_guide.md's three substantive guards before finalizing.
+```
+
 ### Verifying a committed run (conformance test)
 
 The committed `runs/` artifacts are hand-authored fixtures showing what the pipeline should produce. To verify the pipeline behaves as documented, re-run any stage against an existing run:
 
-1. Open the relevant `contract.md` (e.g., [`02_classify/contract.md`](02_classify/contract.md)).
-2. Copy the `Invocation` block at the bottom of the contract into your agent. Substitute `<run_id>` with an existing run (e.g., `20260510-001-mri-covered`).
+1. Open the relevant `contract.md` (e.g., [`02_classify/contract.md`](02_classify/contract.md)) for the schema reference.
+2. Copy the fenced block for that stage from the **Per-stage Invocation blocks** subsection above into your agent. Substitute `<run_id>` with an existing run (e.g., `20260510-001-mri-covered`).
 3. Compare the model's output to the committed `02_classify.md` in that run directory.
 
 Exact phrasing may differ between re-runs (LLM output isn't deterministic), but the **structure** of the output should match the producing stage's `Outputs` schema exactly. This is a conformance test, not an equivalence test.

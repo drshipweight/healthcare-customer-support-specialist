@@ -48,14 +48,3 @@ This file is the canonical I/O contract for `03_route`. Downstream stages read i
 
 - **No label fits** → `primary_intent: out_of_scope`, rationale explains.
 - **Intake produced an error stub** (no entities, `error: empty_input`) → write `02_classify.md` with `error: upstream_empty` and stop. No further stages run.
-
-## Invocation (Claude Code — paste into prompt)
-
-```
-Read 02_classify/contract.md and follow it. Inputs:
-- runs/<run_id>/01_intake.md
-- shared/intent_taxonomy.md
-- shared/rep_persona.md
-
-Produce runs/<run_id>/02_classify.md per the Outputs schema in the contract.
-```

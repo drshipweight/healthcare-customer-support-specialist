@@ -90,15 +90,3 @@ Write `runs/<run_id>/05_compose-answer.md` with the structure for the applicable
 
 - **Upstream error** from any prior stage → write `error: upstream_failure` with the upstream stage's error code and stop. No talk-track is produced for upstream failures (different from out-of-scope or needs-clarification, which ARE valid downstream outputs).
 - **Talk-track fails a substantive guard** during self-check (step 4 above) → revise and rewrite before producing the output. Do not ship a guard-failing talk-track.
-
-## Invocation (Claude Code — paste into prompt)
-
-```
-Read 05_compose/contract.md and follow it. Inputs:
-- runs/<run_id>/04_extract.md
-- shared/rep_persona.md
-- shared/voice_guide.md
-
-Produce runs/<run_id>/05_compose-answer.md per the appropriate branch in the contract.
-Verify the talk-track against voice_guide.md's three substantive guards before finalizing.
-```

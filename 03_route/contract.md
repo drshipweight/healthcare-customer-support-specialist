@@ -62,15 +62,3 @@ Pick exactly one of the three shapes. The producing schema for `04_extract` to c
 
 - **Upstream error** from `02_classify` → write `error: upstream_empty` and stop.
 - **`_index.md` missing or unreadable** → write `error: index_unavailable` and stop. This is a deployment failure, not a content failure.
-
-## Invocation (Claude Code — paste into prompt)
-
-```
-Read 03_route/contract.md and follow it. Inputs:
-- runs/<run_id>/02_classify.md
-- runs/<run_id>/01_intake.md
-- shared/rep_persona.md
-- reference/acme_kb/_index.md
-
-Produce runs/<run_id>/03_route.md per the Outputs schema in the contract.
-```
