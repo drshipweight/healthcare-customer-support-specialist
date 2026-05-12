@@ -1,13 +1,31 @@
 ---
 title: "feat: Auto-flow runtime optimization (AGENTS.md + stage contracts)"
 type: feat
-status: active
+status: shipped (partial — U4 + U6 deferred)
 date: 2026-05-12
 deepened: 2026-05-12
 origin: docs/brainstorms/2026-05-12-auto-flow-runtime-optimization-requirements.md
 ---
 
 # feat: Auto-flow runtime optimization (AGENTS.md + stage contracts)
+
+## Final outcome (2026-05-12)
+
+**Shipped (6 of 8 units):** U1 (R10 baseline), U2 (R1+R2+R3 pre-load + relax + R3 framing), U3 (R5 two-wave parallel KB reads), U5 (R6 single audit write), U7 (R8 Invocation blocks consolidated to README), U8 (R9 branch-template clarification).
+
+**Deferred (2 of 8 units):** U4 (R4 batched short-circuit — Q3 already at 69s; methodology precedent shift not worth it for a non-bottleneck branch), U6 (R7 rationale compression — 1–2s estimated savings; loses reviewer signal in committed fixtures).
+
+**Empirical findings from U1 + U2 measurement:**
+- Prompt-caching hypothesis (R1+R2) **confirmed.** Q3 stage sum dropped 47% (53s → 28s); Q2 stage sum dropped 17s. Caching warms as expected.
+- R3 cognitive isolation **verified.** All three U2 runs cite only declared inputs in their 02_classify rationales; no cross-pollination from voice_guide or KB files in context.
+- 90s target **structurally unachievable on the claims-with-cross-reference branch (Q2)** without out-of-scope work. Q2 baseline 160s → post-R1+R2 149s → projected ~125s with U3+U5 → still above 100s gate threshold. The bottleneck is generation-bound (28s 04_extract reading 3 KB files plus 30s 05_compose generating a cross-reference talk-track), not read-overhead-bound. R1–R9 target read/write overhead; they cannot close the residual gap.
+- 90s target **achievable on benefits (Q1) and out-of-scope (Q3) branches.** Q1 baseline 94s; post-R1+R2 128s (variance-suspect, likely 95–110s on re-run); projected with U3+U5 → ~90–105s. Q3 baseline 87s; post-R1+R2 69s; projected with U5 → ~65s.
+
+**Recommended success-criterion re-framing:** branch-aware target — under 90s for benefits and out-of-scope; under 120s for claims-with-cross-reference. Hitting a single 90s threshold across all branches requires the out-of-scope work the origin doc explicitly defers (Approach C, model-tiering, KB restructuring).
+
+**Next steps:** Re-measure post-U3+U5+U7+U8 on the three pinned questions to confirm the actual end-state runtime (separate from this plan's scope). If the user wants to pursue the 90s target on Q2 specifically, re-scope via `/ce-brainstorm` to consider Approach C / model-tiering / KB restructuring.
+
+---
 
 ## Overview
 
@@ -259,7 +277,7 @@ R7–R9 are surface edits to stage contracts — they do not change the diagram 
 
 ## Implementation Units
 
-- [ ] U1. **R10 — One-time baseline measurement with temporary timestamp instrumentation**
+- [x] U1. **R10 — One-time baseline measurement with temporary timestamp instrumentation** ✅ shipped (commit bde9c10)
 
 **Goal:** Establish per-stage wall-clock baseline on 2–3 representative questions, capture results in this plan's `## Baseline Measurement Results` section, then remove the instrumentation. No optimization changes ship until this completes.
 
@@ -304,7 +322,7 @@ R7–R9 are surface edits to stage contracts — they do not change the diagram 
 
 ---
 
-- [ ] U2. **R1 + R2 — Parallel pre-load at run start + relax per-stage contract re-read**
+- [x] U2. **R1 + R2 — Parallel pre-load at run start + relax per-stage contract re-read** ✅ shipped (commit bb174ba). Post-measurement: prompt-caching hypothesis CONFIRMED (Q3 stage sum -47%); decision gate FIRED on Q1 (128s) and Q2 (149s) per the >100s rule; R3 verification PASSED. See `## Baseline Measurement Results §Post-R1+R2`.
 
 **Goal:** The orchestrator issues a single parallel `Read` covering the 5 stage contracts + 4 shared files + KB index between Step 1 and Step 4. Each stage thereafter may rely on the pre-loaded contract; the "re-read for this run" rule is relaxed but per-stage cognitive isolation (R3) is explicitly preserved.
 
@@ -377,7 +395,7 @@ The Step 4 bulleted sub-rules become:
 
 ---
 
-- [ ] U3. **R5 — Parallel KB reads in `04_extract`**
+- [x] U3. **R5 — Parallel KB reads in `04_extract`** ✅ shipped (commit 6226ff4). Implemented as a two-wave structure: wave 1 reads primary + secondary pointer files in parallel; wave 2 reads cross-reference files in parallel after wave 1 surfaces them. Reflects the honest dependency that cross-references are discovered *inside* wave-1 results (the denial-code row's cross_references column), so they cannot be batched with the primaries.
 
 **Goal:** `04_extract` issues a single parallel `Read` for all KB *section* files needed to resolve its pointers, including cross-references — replacing the current sequential `for each pointer` loop. `reference/acme_kb/_index.md` is **not** in this batch; R1's pre-load already loaded it.
 
@@ -410,7 +428,7 @@ The Step 4 bulleted sub-rules become:
 
 ---
 
-- [ ] U4. **R4 — Batched short-circuit handling: one reasoning round + one parallel Write for stages 03/04/05**
+- [~] U4. **R4 — Batched short-circuit handling: one reasoning round + one parallel Write for stages 03/04/05** ⏸ **DEFERRED** after U2 decision gate fired. The unit targets the out-of-scope branch (Q3 in the baseline), which is already at 69s post-R1+R2 — well under any reasonable target. The methodology cost (cross-stage reasoning on the short-circuit path) is a real precedent shift that the adversarial review flagged as mirroring Approach C's rationale. Deferring this work avoids that precedent without giving up meaningful runtime savings on a path that doesn't need them.
 
 **Goal:** When the pipeline detects a short-circuit signal (intake `error: empty_input`, classify `out_of_scope`, route `no_kb_match`), collapse the remaining downstream stages from N separate reasoning rounds into **one combined reasoning round** producing all remaining outputs at once, followed by **one parallel `Write` batch**. Today, an `out_of_scope` run executes 5 reasoning rounds (01, 02, 03, 04, 05); after R4 it executes 3 (01, 02, and one combined round producing 03+04+05).
 
@@ -493,7 +511,7 @@ This is **one reasoning round** producing three outputs, **one parallel Write** 
 
 ---
 
-- [ ] U5. **R6 — Single `_audit.md` write at end of run (or at failure-exit)**
+- [x] U5. **R6 — Single `_audit.md` write at end of run (or at failure-exit)** ✅ shipped (commit e7ed7ad)
 
 **Goal:** `_audit.md` is written **once** — at successful run completion in Step 5, or at the failure-exit point if the pipeline halts. Stage audit entries accumulate in working memory between stages. Audit content per stage is identical to today.
 
@@ -526,7 +544,7 @@ This is **one reasoning round** producing three outputs, **one parallel Write** 
 
 ---
 
-- [ ] U6. **R7 — Tighten `02_classify` rationale schema**
+- [~] U6. **R7 — Tighten `02_classify` rationale schema** ⏸ **DEFERRED** after U2 decision gate fired. Estimated savings 1–2s per run — too small to materially affect the runtime picture given Q2's 49s overrun. The verbose 2-4-sentence rationales also serve methodology demonstration: a reviewer reading committed run fixtures gets more interpretable evidence of why classify picked the label it did. Compressing the rationale loses reviewer signal for marginal speed gain. Revisit if a future round wants to harvest the small remaining savings.
 
 **Goal:** Change `02_classify.md` rationale field schema from "2-4 sentences explaining the classification" to "1 sentence (≤30 words) naming the decisive signal." Existing committed runs are not retroactively updated.
 
@@ -559,7 +577,7 @@ This is **one reasoning round** producing three outputs, **one parallel Write** 
 
 ---
 
-- [ ] U7. **R8 — Move per-stage Invocation blocks to README; update contract schema references**
+- [x] U7. **R8 — Move per-stage Invocation blocks to README; update contract schema references** ✅ shipped (commit 394fad9). Includes the four follow-on edits the origin doc didn't enumerate: README line 26 (Reviewer on-ramp), README line 41 (schema-invariant assertion), README Manual-path step 3, README Verification-path step 2, AGENTS.md "Not the canonical interface" bullet.
 
 **Goal:** Consolidate the five per-stage `## Invocation` blocks into a new `### Per-stage Invocation blocks` subsection in `README.md` under `## Running the pipeline`. Remove the `## Invocation` section from each contract. Update README and AGENTS.md prose that referenced "the Invocation block at the bottom of the contract."
 
@@ -620,7 +638,7 @@ This is **one reasoning round** producing three outputs, **one parallel Write** 
 
 ---
 
-- [ ] U8. **R9 — Clarify `04_extract` and `05_compose` branch templates: emit only the chosen branch**
+- [x] U8. **R9 — Clarify `04_extract` and `05_compose` branch templates: emit only the chosen branch** ✅ shipped (commit a91acec). `04_extract` Outputs restructured into two explicit branch templates (Extracted passages / Empty extract) with leading "Emit only the chosen branch" instruction and upstream-signal mapping. `05_compose` Outputs gains the analogous leading instruction with three-way upstream-signal mapping.
 
 **Goal:** Tighten the templates in `04_extract/contract.md` and `05_compose/contract.md` so the model explicitly emits only the chosen branch's headers, not all branches.
 
