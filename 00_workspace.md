@@ -12,13 +12,7 @@
 
 ## ICM layers in this workspace
 
-| Layer | Role | Where it lives in this workspace | Example file |
-|---|---|---|---|
-| **0** — Workspace identity | This document | repo root | `00_workspace.md` (you are here) |
-| **1** — Task routing + shared resources | Per-stage shared context | `shared/` | `shared/intent_taxonomy.md` |
-| **2** — Stage-specific contracts | One folder per pipeline stage; each contains a `contract.md` | `01_intake/` … `05_compose/` | `02_classify/contract.md` |
-| **3** — Stable reference material | The Acme Health Plan KB | `reference/acme_kb/` | `reference/acme_kb/benefits/benefit_grid.md` |
-| **4** — Per-run working artifacts | One directory per question, containing the chain of stage outputs | `runs/<run_id>/` | `runs/20260510-001-mri-covered/05_compose-answer.md` |
+The five-layer mapping (Layer 0 workspace identity → Layer 4 per-run artifacts) is documented in the README's **Mapping to the ICM paper** section. This file is Layer 0; everything below assumes the rest of that mapping.
 
 The pipeline is strictly linear: `01_intake → 02_classify → 03_route → 04_extract → 05_compose`. Every stage reads its predecessor's output file plus the specific Layer 1/3 files its contract names — never the whole workspace.
 
