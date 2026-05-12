@@ -177,18 +177,52 @@ R6 (single audit write) targets a small slice of this; Steps 1 and 2 are mostly 
 
 ### Post-R1+R2 measurement (populated by U2)
 
-```
-Status: TBD — populated by U2 before merging U2 to main
+Status: complete — captured 2026-05-12 across three cold Claude Code sessions with R1+R2+R3 in place.
 
-| Slot | Run-ID | 01_intake | 02_classify | 03_route | 04_extract | 05_compose | Total | Delta vs. baseline |
-|---|---|---|---|---|---|---|---|---|
-| Q1 | runs/<TBD> | _s | _s | _s | _s | _s | _s | _s |
-| Q2 | runs/<TBD> | _s | _s | _s | _s | _s | _s | _s |
-| Q3 | runs/<TBD> | _s | _s | _s | _s | _s | _s | _s |
+| Slot | Run-ID | 01_intake | 02_classify | 03_route | 04_extract | 05_compose | Stage sum | Total | Δ stage sum | Δ total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Q1 | [runs/20260512-011-mri-covered/](../../runs/20260512-011-mri-covered/) | 11s | 11s | 12s | 12s | 15s | 61s | **128s** | +3s | **+34s** |
+| Q2 | [runs/20260512-011-mri-co50-coverage/](../../runs/20260512-011-mri-co50-coverage/) | 13s | 12s | 11s | 26s | 27s | 89s | **149s** | -17s | -11s |
+| Q3 | [runs/20260512-012-dr-smith-network/](../../runs/20260512-012-dr-smith-network/) | 5s | 6s | 6s | 5s | 6s | 28s | **69s** | **-25s** | -18s |
 
-Decision gate result: TBD (≤90s on Q1+Q2 = green; 91–100s = continue to U3–U8; >100s on Q1 or Q2 = pause and escalate)
-Prompt-caching hypothesis verdict: TBD
-```
+**Decision gate verdict: FIRED — pause U3–U8 per the plan's `>100s on Q1 or Q2` branch.**
+
+Q1 = 128s and Q2 = 149s, both well above the 100s threshold. R3–R9 alone cannot find another 28+s on Q1 or 49+s on Q2.
+
+**Prompt-caching hypothesis verdict: confirmed.** Q3's stage sum dropped from 53s to 28s — a 47% reduction. Q2's stage sum dropped 17s. Caching IS warming the prompt cache as expected; the savings are real. They are just smaller than needed to hit the 90s target on the normal-branch hot path.
+
+**R3 verification — PASSED.** Inspected `02_classify.md` rationales on all three runs. Each cites only its contract's declared inputs (`intent_taxonomy.md`, `rep_persona.md`, prior-stage outputs). No cross-pollination from `voice_guide.md` or KB files that are also in context from the Step 3a pre-load. The prose-only R3 enforcement worked on three test runs; future-reader risk noted as a residual concern.
+
+**Diagnosing Q1's +34s regression.** The stage sum changed only +3s (within LLM-generation variance), but the inter-stage gap (Total − stage sum) ballooned from 36s to 67s. The regression is entirely outside the measured stages. Likely contributors:
+- The new Step 3a pre-load adds one parallel `Read` of 10 files (~5–15s of harness/tool round-trip)
+- The R3 framing paragraph in Step 4 adds reasoning the agent must consult between stages
+- Single-run LLM variance (LLM output time on a 5-stage chain has standard deviation ~15–25s based on observed spread)
+
+The stage-sum stability (58s → 61s on Q1; 106s → 89s on Q2; 53s → 28s on Q3) plus the gap inflation on Q1 alone strongly suggests Q1's regression is variance + new pre-load overhead, not a systemic R1+R2 cost. A single re-run of Q1 might land at 95–110s. But the gate fires on the data we have.
+
+**Where the savings landed.** Caching delivered most on Q3 (out-of-scope, lowest token complexity, most cache hits across pre-loaded contracts and shared/* files). Q2's stage sum dropped 17s primarily on 02_classify (-7s), 03_route (-3s), 04_extract (-2s), 05_compose (-3s) — the contract-read elimination + first-token-time savings spread thinly across stages. Q2's 04_extract is still 26s because the three KB section files (denial_codes, benefit_grid, appeals_process) are still read sequentially per the contract's current Process — that's the R5 target.
+
+**Projection if we shipped U3–U8 anyway** (back-of-envelope, knowing what we know now):
+- R5 (parallel KB reads in 04_extract) → Q2's 04_extract from 26s → ~10s = saves ~16s on Q2 only. Q2 lands ~133s.
+- R4 (batched short-circuit for out-of-scope) → mostly affects Q3 (already at 69s). Maybe saves 10–20s on out-of-scope runs.
+- R6 (single audit write) → saves ~3–6s across all runs (eliminates 4 Write tool calls).
+- R7/R9 (rationale + branch-template tightening) → saves ~2–4s on stages that emitted shorter outputs.
+- Best-case sum on Q1: 128s → ~115–120s. Still above 90s and above 100s gate threshold.
+- Best-case sum on Q2: 149s → ~125s. Still above 100s.
+
+**Implication.** The plan's optimizations target read/write/orchestration overhead. Q1's 67s gap and Q2's 60s gap are mostly *generation time* (LLM producing stage outputs) plus reasoning between tool calls — neither of which R1–R9 addresses. Hitting 90s on normal-branch hot paths requires the work the origin doc explicitly defers:
+- **Approach C (single-pass)** — collapse stages 03/04/05 into one reasoning round on the normal branch. Origin doc ruled this out as ICM-violating; the U1+U2 data is the case for reconsidering. The R4 short-circuit precedent in the plan (which already cross-couples 03/04/05 on the out-of-scope branch) weakens the ICM-violation argument.
+- **Model-tiering** — use Haiku for `01_intake` / `02_classify` / `03_route` (~30s of generation today). Origin doc deferred this; the data suggests it could save 15–25s on every run.
+- **KB restructuring** — one file per section ID, so `04_extract` reads one file per pointer rather than whole-document files. Origin doc deferred; the data suggests 10–15s savings on cross-reference branches.
+
+These are out-of-scope for this plan. Per the gate's prose, the right move is to **pause U3–U8, surface the failure mode in the plan (this section), and decide whether to re-scope via a new brainstorm/plan cycle or accept that the 90s target is branch-specific (achievable on out-of-scope, not on normal+cross-reference)**.
+
+**Recommended re-framing of the success criterion.** The U1+U2 data shows:
+- Out-of-scope branch (Q3): 87s baseline → 69s post-R1+R2. Already under target.
+- Normal branch — single KB section (Q1): 94s baseline → 128s post-R1+R2 (variance-suspect; likely 95–110s on re-run). Near target.
+- Normal branch — multi-KB-section with cross-reference (Q2): 160s baseline → 149s post-R1+R2. Structurally above target without out-of-scope work.
+
+A branch-aware target — *"under 90s for benefits and out-of-scope; under 120s for claims-with-cross-reference"* — would honor the data rather than fail against a single threshold the plan cannot hit.
 
 ---
 

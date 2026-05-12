@@ -71,9 +71,26 @@ Format per `00_workspace.md` "`00_question.md` format" section. No frontmatter, 
 > Context: <only include this blockquote if the rep volunteered context — claim ID, plan tier, member relationship, denial code visible on the EOB, etc. Omit the blockquote entirely if there's nothing to put in it.>
 ```
 
-### Step 3 — Initialize `_audit.md`
+### Step 3 — Initialize `_audit.md` and pre-load shared context
 
-Write `runs/<run_id>/_audit.md` with a header and an empty stage list. You will append to it as each stage completes.
+Two operations at run start, between writing `00_question.md` and running the stages.
+
+**3a. Pre-load stage contracts and shared resources.** Issue a single parallel `Read` (one tool call, multiple file paths) covering exactly these 10 files:
+
+- `01_intake/contract.md`
+- `02_classify/contract.md`
+- `03_route/contract.md`
+- `04_extract/contract.md`
+- `05_compose/contract.md`
+- `shared/glossary.md`
+- `shared/intent_taxonomy.md`
+- `shared/rep_persona.md`
+- `shared/voice_guide.md`
+- `reference/acme_kb/_index.md`
+
+This warms the prompt cache so every downstream stage finds its declared inputs already in context. Do **not** include this `AGENTS.md` in the batch — it is already loaded as the executing runbook, so re-reading would be a wasted tool call.
+
+**3b. Initialize `_audit.md`.** Write `runs/<run_id>/_audit.md` with a header and an empty stage list. You will append to it as each stage completes.
 
 ```markdown
 # Stage audit — <run_id>
@@ -85,14 +102,16 @@ Write `runs/<run_id>/_audit.md` with a header and an empty stage list. You will 
 
 For each stage in this exact order: `01_intake`, `02_classify`, `03_route`, `04_extract`, `05_compose`.
 
+**Per-stage cognitive isolation is preserved.** Step 3a's pre-load puts all five stage contracts plus the four `shared/` files plus `reference/acme_kb/_index.md` into your context window. That is a *performance mechanism* — it does NOT relax the rule that during stage N's reasoning, **your attention is scoped to that stage's declared inputs, and only those**. Files being *in context* (loaded, cached, scrollable) is incidental; files being *in attention* (actively consulted as you produce the stage's output) is the load-bearing rule. Do not consult cross-stage signals from contracts or shared files outside the current stage's declared Inputs list, even though those files are also in context. This rule is enforced by post-hoc reviewer inspection of stage outputs against contract Inputs lists — there is no harness mechanism to catch a violation, so the discipline is on you.
+
 For each stage:
 
-1. **Read the stage's `contract.md`.** Specifically: re-read it for this run; do not work from memory.
-2. **Identify the Inputs list** in the contract. Read **only** those files (plus the prior stage's output file in `runs/<run_id>/`). Do not pull in unrelated workspace files, do not pre-load shared resources the stage doesn't ask for, do not re-read this `AGENTS.md`.
+1. **Refer to the stage's `contract.md` from the Step 3 pre-load.** Do not re-read as a default — the pre-load is the canonical access. Re-read only if you have a specific reason (e.g., the contract was edited mid-session by the user).
+2. **Identify the Inputs list** in the contract. Scope your reasoning to **only** those files plus the prior stage's output file in `runs/<run_id>/`. Other contracts and shared resources are also in context from Step 3a's pre-load, but they are out of attention for this stage — do not pull them into stage N's reasoning unless N's contract names them in its Inputs.
 3. **Follow the contract's `Process` section step by step.**
 4. **Write the output file** to `runs/<run_id>/<stage-output>.md` per the contract's `Outputs` schema. Output filenames (from `00_workspace.md`):
    - `01_intake.md`, `02_classify.md`, `03_route.md`, `04_extract.md`, `05_compose-answer.md` (note the asymmetric name on stage 05 — that is intentional, do not "normalize" it).
-5. **Append an entry to `_audit.md`** in this exact format:
+5. **Append an entry to `_audit.md`** in this exact format. The contract counts as a file the stage drew on; list it even when pre-loaded.
 
    ```markdown
    ## <stage_name>
