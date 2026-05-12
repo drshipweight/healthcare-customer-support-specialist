@@ -36,7 +36,11 @@ This is the only stage where paraphrase is permitted, and only in the `Suggested
 
 ## Outputs
 
-Write `runs/<run_id>/05_compose-answer.md` with the structure for the applicable branch.
+Write `runs/<run_id>/05_compose-answer.md` with the structure for the applicable branch. **Emit only the chosen branch's headers — never two, never all three.** Pick branch based on the upstream signals enumerated in the Process section above:
+
+- `extracted passages` present in `04_extract.md` → **Normal branch**.
+- `empty_reason: out_of_scope` in `04_extract.md` → **Out-of-scope branch**.
+- `empty_reason: no_kb_match` OR `needs_clarification: true` from `04_extract.md`'s passed-through fields → **Needs-clarification branch**.
 
 ### Normal branch
 

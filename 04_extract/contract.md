@@ -24,7 +24,14 @@ Verbatim quoting is the single most important rule of this stage. The talk-track
 
 ## Outputs
 
-Write `runs/<run_id>/04_extract.md` with the following structure:
+Write `runs/<run_id>/04_extract.md` with the structure for the applicable branch. **Emit only the chosen branch's headers — never both.** Pick branch based on upstream signal from `03_route.md`:
+
+- `pointers: [<one or more>]` from route → use the **Extracted passages** branch below.
+- `pointers: []` from route → use the **Empty extract** branch below.
+
+In both branches, the `## Passed through` footer is always included.
+
+### Extracted passages branch (when route returned pointers)
 
 ```markdown
 # 04_extract — <run_id>
@@ -43,7 +50,17 @@ Write `runs/<run_id>/04_extract.md` with the following structure:
 - `<XREF_SECTION_ID>` (file: `<resolved/path.md>`)
   > <verbatim quoted passage>
 
-## Empty extract (only when 03_route returned pointers: [])
+## Passed through
+needs_clarification: <true | false>
+missing_entities: [<list>] | none
+```
+
+### Empty extract branch (when route returned `pointers: []`)
+
+```markdown
+# 04_extract — <run_id>
+
+## Empty extract
 empty_reason: <out_of_scope | no_kb_match>
 rationale_from_route: <copy from 03_route>
 
@@ -51,8 +68,6 @@ rationale_from_route: <copy from 03_route>
 needs_clarification: <true | false>
 missing_entities: [<list>] | none
 ```
-
-Always pick exactly one of: extracted passages (normal) OR empty extract. Never both.
 
 Quoted passages use `>` blockquote syntax. Include enough text that a reader can verify the answer without re-opening the KB file.
 
