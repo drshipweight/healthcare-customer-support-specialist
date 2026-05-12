@@ -14,13 +14,16 @@ Verbatim quoting is the single most important rule of this stage. The talk-track
 
 ## Process
 
+KB file reads are issued in **two parallel waves** rather than sequentially. `_index.md` is already loaded from the run-start pre-load, so all section-ID resolution happens in working memory before any KB file is opened.
+
 1. Read `03_route.md`. If `pointers` is empty, write the empty-extract output (see below) and stop — no KB files to open.
-2. For each pointer in `03_route.md`:
-   a. Look up the section ID in `_index.md`. Resolve to a file path.
-   b. Open that file. Find the section keyed to the ID (each KB file's content begins with its section ID(s)).
-   c. Quote the relevant passage **verbatim**. Do not summarize, paraphrase, or trim conditions. Quote enough surrounding context that a reader of `04_extract.md` alone could verify the answer.
-   d. If the pointer is a denial-code row (`CLM-1.<code>`) and that row's `cross_references` column is populated, look up each cross-referenced section ID, resolve via `_index.md`, and quote those passages too. Mark them as cross-references in the output.
-3. Pass through `needs_clarification` and `missing_entities` from upstream.
+2. **Wave 1 — primary + secondary pointer reads.** Collect every pointer's section ID from `03_route.md`. Resolve each via `_index.md` (already in context) to a file path. Deduplicate so each file is read once even when primary and secondary point at the same file. Issue **one parallel `Read` batch** covering every wave-1 KB file. Find the section keyed to each pointer's ID and quote the relevant passage **verbatim** — do not summarize, paraphrase, or trim conditions. Quote enough surrounding context that a reader of `04_extract.md` alone could verify the answer.
+3. **Cross-reference discovery.** Among the wave-1 results, find any denial-code rows (pointers shaped `CLM-1.<code>`) whose `cross_references` column is populated. Collect every cross-referenced section ID across all such rows. Resolve each via `_index.md`. Deduplicate against the wave-1 file set so you don't re-read a file that's already in working memory.
+4. **Wave 2 — cross-reference reads.** If wave-1 surfaced any cross-references to files not already read, issue **one parallel `Read` batch** covering those files. Quote each cross-referenced passage verbatim. If wave-1 surfaced no cross-references (or all cross-referenced files were already in the wave-1 batch), skip this wave.
+5. Mark cross-reference passages as such in the output (see `## Extracted passages` template's `### Cross-references` subsection).
+6. Pass through `needs_clarification` and `missing_entities` from upstream.
+
+The two-wave structure exists because cross-references are discovered *inside* wave-1 results — they cannot be batched with the primary reads. For a question with no cross-references (typical benefits lookup), wave 2 is empty and the stage issues exactly one parallel `Read` batch. For a question with cross-references (e.g., a CO-50 denial that points at the appeals process), wave 1 reads the primary file(s) and wave 2 reads the cross-referenced file(s).
 
 ## Outputs
 
