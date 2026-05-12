@@ -138,19 +138,42 @@ U1 records pre-optimization numbers. U2 re-runs the same three questions with th
 
 ### Pre-optimization baseline (populated by U1)
 
-```
-Status: TBD — populated by U1
+Status: complete — captured 2026-05-12 across three cold Claude Code sessions.
 
-| Slot | Run-ID | 01_intake | 02_classify | 03_route | 04_extract | 05_compose | Total |
-|---|---|---|---|---|---|---|---|
-| Q1 | runs/<TBD> | _s | _s | _s | _s | _s | _s |
-| Q2 | runs/<TBD> | _s | _s | _s | _s | _s | _s |
-| Q3 | runs/<TBD> | _s | _s | _s | _s | _s | _s |
+| Slot | Run-ID | 01_intake | 02_classify | 03_route | 04_extract | 05_compose | Stage sum | Total |
+|---|---|---|---|---|---|---|---|---|
+| Q1 | [runs/20260512-009-mri-covered/](../../runs/20260512-009-mri-covered/) | 15s | 9s | 8s | 10s | 16s | 58s | **94s** |
+| Q2 | [runs/20260512-010-mri-co50-coverage/](../../runs/20260512-010-mri-co50-coverage/) | 15s | 19s | 14s | 28s | 30s | 106s | **160s** |
+| Q3 | [runs/20260512-010-dr-smith-network/](../../runs/20260512-010-dr-smith-network/) | 16s | 12s | 10s | 5s | 10s | 53s | **87s** |
 
-Dominant stage(s): TBD
-Stages with coarse (< 3s) signal: TBD
-Caching hypothesis re-check: TBD
-```
+*Note: Q2 and Q3 share the same `010` sequence number because each ran in a cold session that did not see the other run's directory at allocation time. Cosmetic artifact of the cold-session protocol, not a methodology break.*
+
+**Dominant stages** (sum across runs):
+- `05_compose`: 56s total (10–30s per run; longest on the CO-50 talk-track)
+- `01_intake`: 46s total (very consistent: 15–16s per run regardless of branch)
+- `04_extract`: 43s total (dramatic variance: 5s with 0 KB files, 10s with 1 file, 28s with 3 files — R5 directly addresses the worst case)
+- `02_classify`: 40s total (9–19s; harder questions with secondary intents take longer)
+- `03_route`: 32s total (8–14s; modest variance)
+
+**Stages with coarse (< 3s) signal:** None. Every stage measured ≥ 5s. The `date +%s` 1-second resolution is adequate.
+
+**Inter-stage gap analysis.** "Total − stage sum" measures the time outside any stage's bookend (Steps 1, 2, 3, 5 plus transitions). Gap is consistently ~33–39% of total runtime:
+- Q1: 36s gap (38% of total)
+- Q2: 54s gap (34% of total)
+- Q3: 34s gap (39% of total)
+
+R6 (single audit write) targets a small slice of this; Steps 1 and 2 are mostly reasoning + the date / ls / Write tool calls and are not optimized by this plan. **The plan's optimizations target ~60–66% of total runtime, not 100%.**
+
+**Caching hypothesis re-check.** The baseline confirms the plan's framing: stages range 5–30s, and per-stage `contract.md` re-reads (which R1+R2 eliminates) likely contribute 1–3s per stage to the read+first-token portion. Optimistic R1+R2 savings: 5–15s across the run. R5 (parallel KB reads in 04_extract) is the highest-leverage single lever — it should compress 04_extract's worst case from 28s toward ~10s, saving up to 18s on cross-reference runs. R6, R7 contribute single-digit seconds each. R8/R9 are zero-runtime surface tidying.
+
+**U2 decision-gate projection** (preliminary, to be replaced by actual post-U2 measurement):
+- Q1 baseline 94s → with R1+R2 alone, plausibly 80–90s. Likely passes the ≤90s green threshold.
+- Q2 baseline 160s → with R1+R2+R5 optimistic, ~130–140s. **Almost certainly fires the >100s "pause and escalate" gate.** R3–R9 cannot find another 40s on this run.
+- Q3 baseline 87s → already under 90s; R4 batching pushes lower. Not a concern.
+
+**Implication.** The U2 decision gate is likely to fire on Q2 even if R1+R2 hits target on Q1. Per the gate's prose, this means **pause U3–U8 and surface the failure mode**. The structural reality the baseline reveals: Q2's bottleneck is not orchestration overhead (R1/R2/R5/R6) — it is 04_extract reasoning over 3 KB files (28s) plus 05_compose reasoning to produce the cross-reference talk-track (30s). Both are generation-bound, and the optimizations in this plan target read/write overhead, not generation. Hitting 90s on Q2 likely requires the out-of-scope work the origin doc explicitly defers: Approach C (single-pass), model-tiering on early stages, or KB restructuring (one file per section ID).
+
+**Recommended next action after U2 ships.** Run U2 measurement on all three questions. If Q1 lands ≤90s and Q2 lands 100–140s, the conclusion is "R1+R2 works for the hot path but the CO-50 cross-reference case structurally cannot hit 90s without out-of-scope changes." That is a productive failure mode — it reframes the 90s target as branch-specific (achievable for benefits, structurally hard for claims-with-cross-reference) rather than a single threshold the plan fails to meet.
 
 ### Post-R1+R2 measurement (populated by U2)
 
