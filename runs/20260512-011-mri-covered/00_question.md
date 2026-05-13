@@ -1,3 +1,0 @@
-# Question
-
-Is MRI covered?

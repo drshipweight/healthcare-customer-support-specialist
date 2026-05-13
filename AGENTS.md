@@ -10,7 +10,7 @@ The per-stage `contract.md` files (`01_intake/contract.md` … `05_compose/contr
 
 ## How to interpret what the user types
 
-When the user sends a message, classify it into one of three buckets and respond accordingly. Do this before any tool calls.
+When the user sends a message, classify it into one of four buckets and respond accordingly. Do this before any tool calls.
 
 ### Bucket A — Auto-run silently
 
@@ -43,6 +43,33 @@ The message is about the workspace itself, a committed run, or a tool operation.
 - Commands and slash-style inputs.
 
 **Action:** Treat as ordinary conversation against the workspace. Read files, answer questions, run tools as appropriate. **Do not create a new `runs/<run_id>/` directory.** The auto-flow stays dormant.
+
+### Bucket D — Warm up the prompt cache (no run, no answer)
+
+The message is a short directive asking to pre-load context before the first member question of the session. Indicators:
+
+- Exact or near-exact match for one of: `warm up`, `warmup`, `preload`, `boot up`.
+- No member-question shape, no healthcare entity, no workspace-meta phrasing.
+
+**Why this exists.** Step 3 of the runbook below pre-loads 10 files when a member question arrives, but the first question of a session still pays the model-side cost of processing that input cold. Bucket D lets a rep prime the Anthropic prompt cache before the first call of a shift so the first auto-flow run executes against an already-warm prefix. Artifact shape is unchanged — this is a pure latency lever.
+
+**Action:** Issue exactly one parallel `Read` covering the 10 files named in Step 3 of the runbook below **plus** these 7 KB section files:
+
+- `reference/acme_kb/benefits/benefit_grid.md`
+- `reference/acme_kb/benefits/cost_sharing_terms.md`
+- `reference/acme_kb/claims/denial_codes.md`
+- `reference/acme_kb/claims/appeals_process.md`
+- `reference/acme_kb/prior_auth/pa_index.md`
+- `reference/acme_kb/prior_auth/policies/ozempic.md`
+- `reference/acme_kb/prior_auth/policies/mri_spine.md`
+
+That is 17 files total in a single tool call. Do **not** include this `AGENTS.md` in the batch (same reason as Step 3 — it is already loaded as the executing runbook). Do **not** allocate a run-id. Do **not** create a `runs/<run_id>/` directory. Do **not** run any pipeline stage. After the reads complete, reply with exactly:
+
+> Cache warmed — ready for the first question.
+
+and stop. The prompt-cache TTL is short (≈5 minutes by default; up to 1 hour with extended caching where the harness supports it), so a warm-up done long before the first call may have aged out. Warming up at the start of a shift and asking the first question within a few minutes is the intended use. Re-warming is cheap — the rep may type `warm up` again at any time.
+
+**Verification of the warm-up effect.** The cache helps the model's *processing* of identical input tokens; it does not eliminate the file-read tool calls in Step 3 of a subsequent auto-flow (those still execute) and it does not speed up the per-stage generation tokens. Expect the first question's wall-clock to drop, not collapse.
 
 ---
 
