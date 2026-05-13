@@ -1,5 +1,5 @@
 ---
-title: "feat: Healthcare CS support specialist ICM workspace"
+title: "feat: Healthcare Customer support specialist ICM workspace"
 type: feat
 status: frozen
 date: 2026-05-10
@@ -8,7 +8,7 @@ frozen: 2026-05-10
 origin: docs/brainstorms/2026-05-10-healthcare-cs-routing-requirements.md
 ---
 
-# feat: Healthcare CS support specialist ICM workspace
+# feat: Healthcare Customer support specialist ICM workspace
 
 > **Frozen 2026-05-10.** This document was the implementation plan for the initial build of the workspace. The current state of the workspace is authoritative; this file is preserved as portfolio context (process visibility) and is not maintained.
 
@@ -129,7 +129,7 @@ All cited sources are US-government public domain or publicly published payer te
 ## Output Structure
 
 ```
-healthcare-cs-support-specialist/
+healthcare-customer-support-specialist/
 ├── README.md                            ← reviewer on-ramp
 ├── 00_workspace.md                      ← Layer 0: workspace identity
 ├── shared/                              ← Layer 1: routing + shared resources

@@ -1,4 +1,4 @@
-# Healthcare CS Support Specialist — Requirements
+# Healthcare Customer Support Specialist — Requirements
 
 > **Frozen 2026-05-10.** This document was the requirements artifact for the initial build of the workspace. The current state of the workspace is authoritative; this file is preserved as portfolio context (process visibility) and is not maintained.
 
@@ -55,7 +55,7 @@ Health-plan customer service representative (call-center agent). Not the member.
 ### Workspace layout (intended)
 
 ```
-healthcare-cs-support-specialist/
+healthcare-customer-support-specialist/
 ├── 00_workspace.md            ← Layer 0: workspace identity
 ├── shared/                    ← Layer 1: routing + shared resources
 │   ├── intent_taxonomy.md

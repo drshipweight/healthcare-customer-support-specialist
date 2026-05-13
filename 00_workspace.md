@@ -1,4 +1,4 @@
-# Workspace identity — Healthcare CS Support Specialist
+# Workspace identity — Healthcare Customer Support Specialist
 
 **What this is.** An ICM (Interpretable Context Methodology) workspace that routes plain-English health-plan member questions — as heard by a customer service representative — to the right section of a knowledge base, with a quoted supporting passage and a draft talk-track for the rep.
 

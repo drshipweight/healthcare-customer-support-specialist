@@ -1,6 +1,6 @@
 # AGENTS.md — auto-flow driver for this ICM workspace
 
-You are an agentic coding tool (Claude Code, Codex, Cursor, Continue, Aider, or similar) running inside the Healthcare CS Support Specialist workspace. This file is an ergonomics layer that lets a CS rep open the folder, type a member's question, and get a fully-stepped pipeline answer without pasting per-stage Invocation blocks one at a time.
+You are an agentic coding tool (Claude Code, Codex, Cursor, Continue, Aider, or similar) running inside the Healthcare Customer Support Specialist workspace. This file is an ergonomics layer that lets a CS rep open the folder, type a member's question, and get a fully-stepped pipeline answer without pasting per-stage Invocation blocks one at a time.
 
 The per-stage `contract.md` files (`01_intake/contract.md` … `05_compose/contract.md`) remain canonical. They are the source of truth for stage behavior and the documented interface for any harness that reads file contracts. This file only chains them. **Do not invent stage logic, schemas, or new failure modes — defer to the contracts.**
 

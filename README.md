@@ -1,4 +1,4 @@
-# Healthcare CS Support Specialist
+# Healthcare Customer Support Specialist
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -201,7 +201,7 @@ Acme Health Plan is fictional; resemblance to any real plan is coincidental.
 ## Repository layout
 
 ```
-healthcare-cs-support-specialist/
+healthcare-customer-support-specialist/
 ├── README.md                    ← you are here
 ├── 00_workspace.md              ← Layer 0: workspace identity & conventions
 ├── shared/                      ← Layer 1
